@@ -4,7 +4,15 @@ A 5-node LangGraph pipeline that implements **context engineering** — designin
 
 Each node controls one lever of the context window. Nothing reaches the LLM without passing through all five.
 
-![Pipeline Architecture](diagrams/langgraph-context-pipeline-diagram-1.svg)
+```mermaid
+flowchart LR
+    Q["Query +<br/>conversation history +<br/>tool outputs"] --> R
+    R["<b>retrieve</b><br/>MongoDB vector search<br/>keep docs above the<br/>relevance threshold"] --> T
+    T["<b>trim_history</b><br/>keep recent turns,<br/>summarise older ones"] --> F
+    F["<b>format_tools</b><br/>structure and truncate<br/>tool outputs"] --> A
+    A["<b>assemble_context</b><br/>compose the window<br/>within the token budget"] --> G
+    G["<b>generate</b><br/>one LLM call with the<br/>assembled context"] --> E(["Answer +<br/>token counts"])
+```
 
 > **Read the full breakdown:** [Building a Context Assembly Pipeline in LangGraph: The Part Tutorials Leave Out](https://medium.com/@anirudh)  
 > **Companion concept article:** [Prompt Engineering Is Slowly Dying. Context Engineering Is What's Next.](https://medium.com/@anirudh)
@@ -15,7 +23,23 @@ Each node controls one lever of the context window. Nothing reaches the LLM with
 
 Most agent tutorials assemble context the same way: dump everything into the prompt. Full history, all retrieved documents, raw tool outputs. This works in demos. In production it causes token budget blowouts, irrelevant content diluting signal, and stale context poisoning decisions.
 
-![Before vs After](diagrams/langgraph-context-pipeline-diagram-2.svg)
+```mermaid
+flowchart LR
+    subgraph Before["Before: dump everything"]
+        direction TB
+        B1["Full history"] --> BP["Prompt"]
+        B2["All retrieved docs"] --> BP
+        B3["Raw tool outputs"] --> BP
+        BP --> BL["LLM: budget blowouts,<br/>diluted signal, stale context"]
+    end
+    subgraph After["After: assemble deliberately"]
+        direction TB
+        A1["Relevant docs only"] --> AP["Context within<br/>the token budget"]
+        A2["Recent turns + summary"] --> AP
+        A3["Formatted, truncated<br/>tool outputs"] --> AP
+        AP --> AL["LLM"]
+    end
+```
 
 This pipeline gives you deliberate control over every layer.
 
@@ -37,8 +61,8 @@ This pipeline gives you deliberate control over every layer.
 
 ```bash
 # 1. Clone and install
-git clone https://github.com/yourusername/langgraph-context-pipeline.git
-cd langgraph-context-pipeline
+git clone https://github.com/anirudhyadav-ai-a/lg-context-pipeline.git
+cd lg-context-pipeline
 pip install -r requirements.txt
 
 # 2. Set environment variables
@@ -135,9 +159,6 @@ langgraph-context-pipeline/
 │       └── generate.py       ← LLM call
 ├── notebooks/
 │   └── demo.py               ← End-to-end walkthrough
-├── diagrams/
-│   ├── langgraph-context-pipeline-diagram-1.svg
-│   └── langgraph-context-pipeline-diagram-2.svg
 ├── .env.example
 ├── .gitignore
 ├── requirements.txt
